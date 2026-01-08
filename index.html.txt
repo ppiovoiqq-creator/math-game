@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數學教室保衛戰</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+        :root {
+            --classroom-bg: #e5e7eb;
+            --floor-color: #92400e;
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', sans-serif;
+            background-color: #2d3748;
+            overflow: hidden;
+            margin: 0;
+            user-select: none;
+        }
+
+        /* 教室背景 */
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #cbd5e1 0%, #cbd5e1 70%, var(--floor-color) 70%, var(--floor-color) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0;
+        }
+
+        /* 頂部：怪物與血條區域 */
+        .top-battle-area {
+            width: 100%;
+            height: 35%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* 血條容器 */
+        .hp-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 5px;
+            z-index: 50;
+        }
+
+        .hp-text {
+            color: #ef4444;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-shadow: 1px 1px 2px white;
+        }
+
+        .hp-bar-container {
+            width: 300px;
+            height: 25px;
+            background-color: #1f2937;
+            border: 3px solid #f3f4f6;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            width: 100%; /* 初始 20/20 */
+            background: linear-gradient(to right, #ef4444, #f87171);
+            transition: width 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 怪物 */
+        .monster-container {
+            width: 200px;
+            height: 200px;
+            position: relative;
+            transition: all 0.3s;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .monster {
+            font-size: 120px;
+            text-align: center;
+            filter: drop-shadow(0 0 10px rgba(0,0,0,0.5));
+        }
+
+        /* 中間：黑板 */
+        .blackboard {
+            width: 85%;
+            height: 35%;
+            background-color: #064e3b;
+            border: 12px solid #78350f;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: white;
+            font-size: 1.6rem;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* 底部：選項區 */
+        .options-grid {
+            width: 90%;
+            max-width: 800px;
+            height: 20%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            z-index: 40;
+            margin-bottom: 20px;
+        }
+
+        .option-btn {
+            background: white;
+            border: 4px solid #3b82f6;
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            box-shadow: 0 4px 0 #1d4ed8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .option-btn:hover {
+            background-color: #eff6ff;
+            transform: translateY(-2px);
+        }
+
+        .option-btn:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        /* 動畫效果 */
+        .monster-hit {
+            animation: hit-animation 0.5s ease-in-out;
+        }
+
+        @keyframes hit-animation {
+            0% { transform: scale(1); filter: brightness(1) invert(0); }
+            25% { transform: scale(0.8) rotate(15deg); filter: brightness(2) invert(1); }
+            50% { transform: scale(0.8) rotate(-15deg); }
+            100% { transform: scale(1); filter: brightness(1) invert(0); }
+        }
+
+        .monster-attack {
+            animation: attack-animation 0.5s ease-in-out;
+        }
+
+        @keyframes attack-animation {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(60px) scale(1.4); }
+            100% { transform: translateY(0); }
+        }
+
+        .hit-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #fff 0%, transparent 70%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 30;
+        }
+
+        .hit-effect.active {
+            animation: flash 0.3s forwards;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0; transform: scale(0.5); }
+            50% { opacity: 1; transform: scale(1.5); }
+            100% { opacity: 0; transform: scale(2); }
+        }
+
+        .player-hit {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(255, 0, 0, 0.4);
+            display: none;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .status-msg {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 6rem;
+            font-weight: bold;
+            display: none;
+            z-index: 200;
+            text-shadow: 0 0 20px rgba(0,0,0,0.8);
+            font-family: 'ZCOOL KuaiLe', cursive;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- 頂部：怪物與 HP -->
+        <div class="top-battle-area">
+            <div class="hp-info">
+                <span class="hp-text">HP: <span id="hpValue">20</span> / 20</span>
+                <div class="hp-bar-container">
+                    <div class="hp-bar-fill" id="hpBar"></div>
+                </div>
+            </div>
+            <div class="monster-container" id="monsterBody">
+                <div class="monster">👾</div>
+                <div class="hit-effect" id="hitEffect"></div>
+            </div>
+        </div>
+
+        <!-- 中間：黑板（題目） -->
+        <div class="blackboard" id="questionBox">
+            勇者們！準備好保衛教室了嗎？<br>共 20 題，答對一題扣一格血！
+        </div>
+
+        <!-- 底部：選項按鈕 -->
+        <div class="options-grid" id="optionsGrid">
+            <button class="option-btn col-span-2" onclick="startGame()" id="startBtn">⚔️ 開始戰鬥</button>
+        </div>
+    </div>
+
+    <!-- 特效層 -->
+    <div class="player-hit" id="playerHitEffect"></div>
+    <div class="status-msg" id="statusMsg"></div>
+
+    <script>
+        const questions = [
+            { q: "180個鳳梨，每9個裝1箱，平分給5輛貨車，每輛載幾箱？", a: "180 ÷ 9 ÷ 5", options: ["180 ÷ 9 ÷ 5", "180 ÷ 9 × 5", "180 × 9 ÷ 5"] },
+            { q: "1盒口罩50片，買36盒平分給6個班級，每個班級可拿到幾片？", a: "50 × 36 ÷ 6", options: ["50 × 36 ÷ 6", "50 ÷ 36 × 6", "50 + 36 ÷ 6"] },
+            { q: "水壺原價288元特價248元，阿恩訂了25個，會便宜幾元？", a: "(288 - 248) × 25", options: ["(288 - 248) × 25", "288 - 248 × 25", "288 × 25 - 248"] },
+            { q: "325根蛋捲，第一天賣125根，第二天賣150根，還剩幾根？", a: "325 - 125 - 150", options: ["325 - 125 - 150", "325 - (125 + 150)", "325 + 125 + 150"] },
+            { q: "192個釋迦平分32盒，賣掉8盒，共賣出幾個釋迦？", a: "192 ÷ 32 × 8", options: ["192 ÷ 32 × 8", "192 ÷ (32 × 8)", "192 - 32 × 8"] },
+            { q: "哥哥有4000元，買球鞋花2375元，爸爸又給他1500元，剩幾元？", a: "4000 - 2375 + 1500", options: ["4000 - 2375 + 1500", "4000 - (2375 + 1500)", "4000 + 2375 - 1500"] },
+            { q: "144瓶紅茶平分6箱，阿堂拿走了4箱，共拿走幾瓶？", a: "144 ÷ 6 × 4", options: ["144 ÷ 6 × 4", "144 × 6 ÷ 4", "144 - 6 × 4"] },
+            { q: "1盒巧克力16顆，買15盒平分給24人，每人幾顆？", a: "16 × 15 ÷ 24", options: ["16 × 15 ÷ 24", "16 + 15 ÷ 24", "24 ÷ (16 × 15)"] },
+            { q: "149元魚、79元蔬菜和525元雞肉，共花了幾元？", a: "149 + 79 + 525", options: ["149 + 79 + 525", "525 - 149 - 79", "149 × 79 + 525"] },
+            { q: "1捆海芋112朵進貨9捆，每7朵綁成1束，共可綁成幾束？", a: "112 × 9 ÷ 7", options: ["112 × 9 ÷ 7", "112 + 9 ÷ 7", "112 × (9 × 7)"] },
+            { q: "280個雞蛋，每8個裝1盒，賣出12盒後剩幾盒？", a: "280 ÷ 8 - 12", options: ["280 ÷ 8 - 12", "(280 - 12) ÷ 8", "280 ÷ (12 - 8)"] },
+            { q: "384公尺鐵絲，每8公尺剪1段，每4段綁1束共幾束？", a: "384 ÷ 8 ÷ 4", options: ["384 ÷ 8 ÷ 4", "384 ÷ (8 ÷ 4)", "384 × 8 ÷ 4"] },
+            { q: "男144人女168人平分12班，每班幾人？", a: "(144 + 168) ÷ 12", options: ["(144 + 168) ÷ 12", "144 + 168 ÷ 12", "144 + (168 ÷ 12)"] },
+            { q: "600顆彈珠，30顆裝1袋平分10人，每人幾袋？", a: "600 ÷ 30 ÷ 10", options: ["600 ÷ 30 ÷ 10", "600 ÷ (30 × 10)", "(600 ÷ 30) × 10"] },
+            { q: "麵包75元，4個餐包60元，麵包比1個餐包貴幾元？", a: "75 - 60 ÷ 4", options: ["75 - 60 ÷ 4", "(75 - 60) ÷ 4", "75 × 4 - 60"] },
+            { q: "1包色紙16張，共有18包，用掉195張後剩幾張？", a: "16 × 18 - 195", options: ["16 × 18 - 195", "16 × (195 - 18)", "195 - 16 × 18"] },
+            { q: "每件T恤299元買3件，付1000元找回多少元？", a: "1000 - 299 × 3", options: ["1000 - 299 × 3", "(1000 - 299) × 3", "299 × 3 - 1000"] },
+            { q: "1袋彈珠36顆有15袋，送人169顆後剩幾顆？", a: "36 × 15 - 169", options: ["36 × 15 - 169", "36 × (169 - 15)", "36 + 15 - 169"] },
+            { q: "1打飲料12瓶買7打，喝掉55瓶後剩幾瓶？", a: "12 × 7 - 55", options: ["12 × 7 - 55", "12 + 7 - 55", "55 - 12 × 7"] },
+            { q: "3星期共存105元，平均每天存幾元？", a: "105 ÷ (7 × 3)", options: ["105 ÷ (7 × 3)", "105 ÷ 7 × 3", "105 ÷ 7 ÷ 3"] }
+        ];
+
+        let currentQuestionIndex = 0;
+        const MAX_HP = 20;
+        let monsterHp = MAX_HP;
+        let gameActive = false;
+        let shuffledQuestions = [];
+
+        const questionBox = document.getElementById('questionBox');
+        const optionsGrid = document.getElementById('optionsGrid');
+        const hpBar = document.getElementById('hpBar');
+        const hpValue = document.getElementById('hpValue');
+        const monsterBody = document.getElementById('monsterBody');
+        const hitEffect = document.getElementById('hitEffect');
+        const playerHitEffect = document.getElementById('playerHitEffect');
+        const statusMsg = document.getElementById('statusMsg');
+
+        function startGame() {
+            gameActive = true;
+            monsterHp = MAX_HP;
+            currentQuestionIndex = 0;
+            shuffledQuestions = [...questions].sort(() => Math.random() - 0.5);
+            
+            updateHpDisplay();
+            document.querySelector('.monster').innerText = '👾';
+            statusMsg.style.display = 'none';
+            updateQuestion();
+        }
+
+        function updateHpDisplay() {
+            const percentage = (monsterHp / MAX_HP) * 100;
+            hpBar.style.width = `${percentage}%`;
+            hpValue.innerText = Math.ceil(monsterHp);
+        }
+
+        function updateQuestion() {
+            if (currentQuestionIndex >= shuffledQuestions.length || monsterHp <= 0) {
+                endGame(true);
+                return;
+            }
+
+            const current = shuffledQuestions[currentQuestionIndex];
+            questionBox.innerText = `${currentQuestionIndex + 1}. ${current.q}`;
+            
+            optionsGrid.innerHTML = '';
+            const shuffledOptions = [...current.options].sort(() => Math.random() - 0.5);
+            
+            shuffledOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(opt);
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected) {
+            if (!gameActive) return;
+
+            const current = shuffledQuestions[currentQuestionIndex];
+            if (selected === current.a) {
+                handleCorrect();
+            } else {
+                handleWrong();
+            }
+        }
+
+        function handleCorrect() {
+            // 受擊動畫
+            monsterBody.classList.remove('monster-hit');
+            void monsterBody.offsetWidth;
+            monsterBody.classList.add('monster-hit');
+            
+            hitEffect.classList.add('active');
+            setTimeout(() => hitEffect.classList.remove('active'), 300);
+
+            // 扣一格血量 (1/20)
+            monsterHp -= 1;
+            updateHpDisplay();
+
+            if (monsterHp <= 0) {
+                endGame(true);
+            } else {
+                currentQuestionIndex++;
+                setTimeout(updateQuestion, 600);
+            }
+        }
+
+        function handleWrong() {
+            // 怪物反擊動畫
+            monsterBody.classList.remove('monster-attack');
+            void monsterBody.offsetWidth;
+            monsterBody.classList.add('monster-attack');
+
+            playerHitEffect.style.display = 'block';
+            setTimeout(() => playerHitEffect.style.display = 'none', 500);
+
+            // 提示資訊
+            questionBox.innerHTML = `<span style="color: #f87171;">⚠️ 列式錯誤！遭到反擊！</span><br><small>仔細思考數量的合併與平分關係...</small>`;
+            setTimeout(() => { if(gameActive) updateQuestion(); }, 1500);
+        }
+
+        function endGame(win) {
+            gameActive = false;
+            questionBox.innerText = win ? "🎉 完美守護！怪物已經精疲力竭逃跑了！" : "遊戲結束";
+            
+            statusMsg.innerText = win ? "VICTORY" : "GAME OVER";
+            statusMsg.style.color = win ? "#facc15" : "#ef4444";
+            statusMsg.style.display = 'block';
+
+            optionsGrid.innerHTML = `<button class="option-btn col-span-2" onclick="startGame()">⚔️ 再次應戰</button>`;
+            
+            if (win) {
+                document.querySelector('.monster').innerText = '😵';
+                monsterHp = 0;
+                updateHpDisplay();
+            }
+        }
+    </script>
+</body>
+</html>
